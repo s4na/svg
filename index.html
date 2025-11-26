@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVG Bouncing Balls</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #0f0f23;
+    }
+    svg {
+      border: 3px solid #333;
+      border-radius: 8px;
+      box-shadow: 0 0 30px rgba(0, 150, 255, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <svg id="svg" width="600" height="400" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 各ボールのグラデーション -->
+      <radialGradient id="grad0" cx="35%" cy="35%">
+        <stop offset="0%" stop-color="#fff"/>
+        <stop offset="30%" stop-color="#ff6b6b"/>
+        <stop offset="100%" stop-color="#cc4444"/>
+      </radialGradient>
+      <radialGradient id="grad1" cx="35%" cy="35%">
+        <stop offset="0%" stop-color="#fff"/>
+        <stop offset="30%" stop-color="#feca57"/>
+        <stop offset="100%" stop-color="#cc9922"/>
+      </radialGradient>
+      <radialGradient id="grad2" cx="35%" cy="35%">
+        <stop offset="0%" stop-color="#fff"/>
+        <stop offset="30%" stop-color="#5f27cd"/>
+        <stop offset="100%" stop-color="#3a1080"/>
+      </radialGradient>
+      <radialGradient id="grad3" cx="35%" cy="35%">
+        <stop offset="0%" stop-color="#fff"/>
+        <stop offset="30%" stop-color="#00d2d3"/>
+        <stop offset="100%" stop-color="#009999"/>
+      </radialGradient>
+      <radialGradient id="grad4" cx="35%" cy="35%">
+        <stop offset="0%" stop-color="#fff"/>
+        <stop offset="30%" stop-color="#ff9ff3"/>
+        <stop offset="100%" stop-color="#cc66bb"/>
+      </radialGradient>
+    </defs>
+    
+    <!-- 背景 -->
+    <rect width="600" height="400" fill="#1a1a2e"/>
+    
+    <!-- ボール（JSで動かす） -->
+    <circle id="ball0" r="25" fill="url(#grad0)"/>
+    <circle id="ball1" r="20" fill="url(#grad1)"/>
+    <circle id="ball2" r="30" fill="url(#grad2)"/>
+    <circle id="ball3" r="22" fill="url(#grad3)"/>
+    <circle id="ball4" r="28" fill="url(#grad4)"/>
+  </svg>
+  
+  <script>
+    const svg = document.getElementById('svg');
+    const width = 600;
+    const height = 400;
+    
+    const balls = [];
+    
+    // ボールの初期化
+    for (let i = 0; i < 5; i++) {
+      const el = document.getElementById(`ball${i}`);
+      const radius = parseFloat(el.getAttribute('r'));
+      
+      balls.push({
+        el: el,
+        radius: radius,
+        x: radius + Math.random() * (width - radius * 2),
+        y: radius + Math.random() * (height - radius * 2),
+        vx: (Math.random() - 0.5) * 8,
+        vy: (Math.random() - 0.5) * 8,
+        mass: radius
+      });
+    }
+    
+    // ボール同士の衝突判定
+    function checkCollision(b1, b2) {
+      const dx = b2.x - b1.x;
+      const dy = b2.y - b1.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      
+      if (distance < b1.radius + b2.radius) {
+        const angle = Math.atan2(dy, dx);
+        const sin = Math.sin(angle);
+        const cos = Math.cos(angle);
+        
+        // 回転座標系での速度
+        const vx1 = b1.vx * cos + b1.vy * sin;
+        const vy1 = b1.vy * cos - b1.vx * sin;
+        const vx2 = b2.vx * cos + b2.vy * sin;
+        const vy2 = b2.vy * cos - b2.vx * sin;
+        
+        // 弾性衝突
+        const m1 = b1.mass;
+        const m2 = b2.mass;
+        const newVx1 = ((m1 - m2) * vx1 + 2 * m2 * vx2) / (m1 + m2);
+        const newVx2 = ((m2 - m1) * vx2 + 2 * m1 * vx1) / (m1 + m2);
+        
+        // 元の座標系に戻す
+        b1.vx = newVx1 * cos - vy1 * sin;
+        b1.vy = vy1 * cos + newVx1 * sin;
+        b2.vx = newVx2 * cos - vy2 * sin;
+        b2.vy = vy2 * cos + newVx2 * sin;
+        
+        // めり込み解消
+        const overlap = (b1.radius + b2.radius - distance) / 2;
+        b1.x -= overlap * cos;
+        b1.y -= overlap * sin;
+        b2.x += overlap * cos;
+        b2.y += overlap * sin;
+      }
+    }
+    
+    function animate() {
+      // 衝突判定
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          checkCollision(balls[i], balls[j]);
+        }
+      }
+      
+      // 各ボールを更新
+      balls.forEach(ball => {
+        // 壁との衝突
+        if (ball.x + ball.radius > width) {
+          ball.x = width - ball.radius;
+          ball.vx *= -0.98;
+        }
+        if (ball.x - ball.radius < 0) {
+          ball.x = ball.radius;
+          ball.vx *= -0.98;
+        }
+        if (ball.y + ball.radius > height) {
+          ball.y = height - ball.radius;
+          ball.vy *= -0.98;
+        }
+        if (ball.y - ball.radius < 0) {
+          ball.y = ball.radius;
+          ball.vy *= -0.98;
+        }
+        
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+        
+        // SVG要素の位置を更新
+        ball.el.setAttribute('cx', ball.x);
+        ball.el.setAttribute('cy', ball.y);
+      });
+      
+      requestAnimationFrame(animate);
+    }
+    
+    animate();
+  </script>
+</body>
+</html>
